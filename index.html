@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>报表填写点检</title>
+  <title>报表填写备忘录</title>
   <style>
     * {
       box-sizing: border-box;
@@ -18,7 +18,7 @@
       display: flex;
       justify-content: center;
       align-items: flex-start;
-      padding: 4px 6px;
+      padding: 2px 6px;
     }
 
     .card {
@@ -27,14 +27,14 @@
       background: #ffffff;
       border-radius: 10px;
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
-      padding: 8px 14px;
+      padding: 5px 14px;
     }
 
     h1 {
       text-align: center;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 400;
-      line-height: 20px;
+      line-height: 16px;
       color: #6b7280;
     }
 
@@ -43,9 +43,9 @@
       justify-content: center;
       align-items: baseline;
       gap: 8px;
-      line-height: 22px;
-      margin-bottom: 6px;
-      padding-bottom: 4px;
+      line-height: 19px;
+      margin-bottom: 4px;
+      padding-bottom: 3px;
       border-bottom: 1px solid #e5e7eb;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
@@ -58,7 +58,7 @@
     }
 
     .clock-time {
-      font-size: 20px;
+      font-size: 18px;
       font-weight: 700;
       color: #111827;
     }
@@ -66,16 +66,16 @@
     .pre-list {
       display: flex;
       flex-direction: column;
-      gap: 3px;
-      margin-bottom: 5px;
-      padding-bottom: 5px;
+      gap: 2px;
+      margin-bottom: 3px;
+      padding-bottom: 3px;
       border-bottom: 1px dashed #e5e7eb;
     }
 
     .list {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 2px;
     }
 
     .slot-row {
@@ -87,9 +87,9 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 27px;
+      height: 23px;
       padding: 0 12px;
-      border-radius: 6px;
+      border-radius: 5px;
       border: 1px solid #e5e7eb;
       cursor: pointer;
       user-select: none;
@@ -112,12 +112,13 @@
     .item-text {
       font-size: 16px;
       font-weight: 500;
+      line-height: 1;
       font-variant-numeric: tabular-nums;
     }
 
     .checkbox-box {
-      width: 18px;
-      height: 18px;
+      width: 16px;
+      height: 16px;
       border: 2px solid currentColor;
       border-radius: 4px;
       display: flex;
@@ -128,8 +129,8 @@
     }
 
     .checkbox-box svg {
-      width: 12px;
-      height: 12px;
+      width: 11px;
+      height: 11px;
       display: none;
     }
 
@@ -177,7 +178,7 @@
     }
 
     .footer {
-      margin-top: 6px;
+      margin-top: 4px;
       display: flex;
       justify-content: flex-end;
     }
@@ -187,8 +188,9 @@
       border: 1px solid #d1d5db;
       color: #6b7280;
       font-size: 12px;
-      padding: 2px 10px;
-      border-radius: 5px;
+      line-height: 16px;
+      padding: 1px 8px;
+      border-radius: 4px;
       cursor: pointer;
     }
 
@@ -220,6 +222,7 @@
     const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 
     const PRE_ITEMS = [
+      { key: "pre_checklist", label: "点检表填写" },
       { key: "pre_clear", label: "对班数据清空" },
       { key: "pre_mes", label: "MES 打开" }
     ];
@@ -375,7 +378,7 @@
       clockDateEl.textContent = `${year}年${month}月${day}日 ${weekday}`;
       clockTimeEl.textContent = `${hours}:${minutes}:${seconds}`;
 
-      // 更新顶部两项状态（未打勾前红色，打勾后绿色）
+      // 更新顶部三项状态（未打勾前红色，打勾后绿色）
       preListEl.querySelectorAll(".row").forEach((row) => {
         const isChecked = Boolean(checkedState[row.dataset.key]);
         row.classList.remove("status-default", "status-due", "status-checked");
