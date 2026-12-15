@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>报表填写记录</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: #f5f6f8;
+      color: #1f2937;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 32px 16px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: #ffffff;
+      border-radius: 14px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+      padding: 28px 24px;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      letter-spacing: 1px;
+    }
+
+    .clock {
+      text-align: center;
+      font-size: 15px;
+      color: #4b5563;
+      margin-bottom: 22px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #e5e7eb;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid #e5e7eb;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+    }
+
+    .row:hover {
+      background-color: #f9fafb;
+    }
+
+    .time-text {
+      font-size: 18px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .checkbox-box {
+      width: 24px;
+      height: 24px;
+      border: 2px solid currentColor;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 0.2s, border-color 0.2s;
+    }
+
+    .checkbox-box svg {
+      width: 16px;
+      height: 16px;
+      display: none;
+    }
+
+    /* 默认颜色（8:00前 / 当前进行中但未到前5分钟） */
+    .status-default {
+      color: #1f2937;
+    }
+
+    /* 还没到的时间：灰色 */
+    .status-upcoming {
+      color: #9ca3af;
+    }
+
+    /* 到整点前5分钟且未打勾：红色 */
+    .status-due {
+      color: #dc2626;
+      border-color: #fecaca;
+      background-color: #fef2f2;
+      font-weight: 600;
+    }
+
+    .status-due:hover {
+      background-color: #fee2e2;
+    }
+
+    /* 已点击打勾：绿色 */
+    .status-checked {
+      color: #16a34a;
+      border-color: #bbf7d0;
+      background-color: #f0fdf4;
+    }
+
+    .status-checked:hover {
+      background-color: #dcfce7;
+    }
+
+    .status-checked .checkbox-box {
+      background-color: #16a34a;
+      border-color: #16a34a;
+      color: #ffffff;
+    }
+
+    .status-checked .checkbox-box svg {
+      display: block;
+    }
+
+    .footer {
+      margin-top: 20px;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .reset-btn {
+      background: none;
+      border: 1px solid #d1d5db;
+      color: #6b7280;
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .reset-btn:hover {
+      background-color: #f3f4f6;
+      color: #374151;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>报表填写记录</h1>
+    <div id="clock" class="clock">正在获取时间...</div>
+    <div id="list" class="list"></div>
+    <div class="footer">
+      <button id="resetBtn" class="reset-btn" type="button">重置今日记录</button>
+    </div>
+  </div>
+
+  <script>
+    const START_HOUR = 8;
+    const END_HOUR = 20; // 最后一个时段为 19:00 ~ 20:00
+    const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+
+    const clockEl = document.getElementById("clock");
+    const listEl = document.getElementById("list");
+    const resetBtn = document.getElementById("resetBtn");
+
+    function pad(num) {
+      return String(num).padStart(2, "0");
+    }
+
+    function getDateKey(date) {
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    }
+
+    function loadCheckedState(dateKey) {
+      try {
+        const raw = localStorage.getItem(`report_record_${dateKey}`);
+        return raw ? JSON.parse(raw) : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveCheckedState(dateKey, state) {
+      try {
+        localStorage.setItem(`report_record_${dateKey}`, JSON.stringify(state));
+      } catch {
+        // 忽略隐私模式下 localStorage 限制
+      }
+    }
+
+    let currentDateKey = getDateKey(new Date());
+    let checkedState = loadCheckedState(currentDateKey);
+
+    // 初始化生成 8:00~9:00 到 19:00~20:00
+    const slots = [];
+    for (let h = START_HOUR; h < END_HOUR; h++) {
+      slots.push({
+        startHour: h,
+        endHour: h + 1,
+        label: `${h}:00 ~ ${h + 1}:00`
+      });
+    }
+
+    function renderList() {
+      listEl.innerHTML = "";
+      slots.forEach((slot) => {
+        const row = document.createElement("div");
+        row.className = "row status-default";
+        row.dataset.startHour = slot.startHour;
+
+        row.innerHTML = `
+          <span class="time-text">${slot.label}</span>
+          <span class="checkbox-box" aria-label="勾选框">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </span>
+        `;
+
+        row.addEventListener("click", () => {
+          const key = String(slot.startHour);
+          checkedState[key] = !checkedState[key];
+          saveCheckedState(currentDateKey, checkedState);
+          updateUI();
+        });
+
+        listEl.appendChild(row);
+      });
+    }
+
+    function updateUI() {
+      const now = new Date();
+      const dateKey = getDateKey(now);
+
+      // 如果跨天了，自动重置当天状态
+      if (dateKey !== currentDateKey) {
+        currentDateKey = dateKey;
+        checkedState = loadCheckedState(currentDateKey);
+      }
+
+      // 更新顶部时间
+      const year = now.getFullYear();
+      const month = pad(now.getMonth() + 1);
+      const day = pad(now.getDate());
+      const weekday = WEEKDAYS[now.getDay()];
+      const hours = pad(now.getHours());
+      const minutes = pad(now.getMinutes());
+      const seconds = pad(now.getSeconds());
+      clockEl.textContent = `${year}年${month}月${day}日 ${weekday} ${hours}:${minutes}:${seconds}`;
+
+      // 计算当前总分钟数
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+      const rows = listEl.querySelectorAll(".row");
+
+      rows.forEach((row) => {
+        const startHour = Number(row.dataset.startHour);
+        const endHour = startHour + 1;
+        const isChecked = Boolean(checkedState[String(startHour)]);
+
+        row.classList.remove("status-default", "status-upcoming", "status-due", "status-checked");
+
+        if (isChecked) {
+          // 点击打勾后显示绿色
+          row.classList.add("status-checked");
+        } else if (nowMinutes < START_HOUR * 60) {
+          // 8:00 前不用显示什么颜色
+          row.classList.add("status-default");
+        } else if (nowMinutes >= endHour * 60 - 5) {
+          // 到每个整点前5分钟（如 8:55 起对应 8:00~9:00）显示红色，直到打勾
+          row.classList.add("status-due");
+        } else if (nowMinutes < startHour * 60) {
+          // 下方还没到的时间显示灰色
+          row.classList.add("status-upcoming");
+        } else {
+          // 当前正在进行中的时段（未到整点前5分钟）
+          row.classList.add("status-default");
+        }
+      });
+    }
+
+    resetBtn.addEventListener("click", () => {
+      if (confirm("确定要清空今天的打勾记录吗？")) {
+        checkedState = {};
+        saveCheckedState(currentDateKey, checkedState);
+        updateUI();
+      }
+    });
+
+    renderList();
+    updateUI();
+    setInterval(updateUI, 500);
+  </script>
+</body>
+</html>
