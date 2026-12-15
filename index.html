@@ -27,26 +27,49 @@
       background: #ffffff;
       border-radius: 10px;
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
-      padding: 8px 16px;
+      padding: 8px 14px;
     }
 
     h1 {
       text-align: center;
-      font-size: 18px;
-      font-weight: 700;
+      font-size: 15px;
+      font-weight: 400;
       line-height: 20px;
+      color: #6b7280;
     }
 
     .clock {
-      text-align: center;
-      font-size: 15px;
-      font-weight: 700;
-      line-height: 18px;
-      color: #374151;
+      display: flex;
+      justify-content: center;
+      align-items: baseline;
+      gap: 8px;
+      line-height: 22px;
       margin-bottom: 6px;
       padding-bottom: 4px;
       border-bottom: 1px solid #e5e7eb;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .clock-date {
+      font-size: 13px;
+      font-weight: 400;
+      color: #6b7280;
+    }
+
+    .clock-time {
+      font-size: 20px;
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .pre-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      margin-bottom: 5px;
+      padding-bottom: 5px;
+      border-bottom: 1px dashed #e5e7eb;
     }
 
     .list {
@@ -55,12 +78,17 @@
       gap: 3px;
     }
 
+    .slot-row {
+      display: flex;
+      gap: 6px;
+    }
+
     .row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       height: 27px;
-      padding: 0 14px;
+      padding: 0 12px;
       border-radius: 6px;
       border: 1px solid #e5e7eb;
       cursor: pointer;
@@ -72,14 +100,23 @@
       background-color: #f9fafb;
     }
 
-    .excel-row {
-      margin-top: 3px;
+    .time-item {
+      flex: 1;
     }
 
-    .time-text {
-      font-size: 17px;
-      font-weight: 700;
+    .save-item {
+      flex: 0 0 100px;
+      padding: 0 10px;
+    }
+
+    .item-text {
+      font-size: 15px;
+      font-weight: 500;
       font-variant-numeric: tabular-nums;
+    }
+
+    .save-item .item-text {
+      font-size: 14px;
     }
 
     .checkbox-box {
@@ -100,7 +137,7 @@
       display: none;
     }
 
-    /* 默认颜色（8:00前 / 当前进行中但未到前5分钟） */
+    /* 默认颜色 */
     .status-default {
       color: #1f2937;
     }
@@ -115,6 +152,7 @@
       color: #dc2626;
       border-color: #fecaca;
       background-color: #fef2f2;
+      font-weight: 600;
     }
 
     .status-due:hover {
@@ -143,7 +181,7 @@
     }
 
     .footer {
-      margin-top: 7px;
+      margin-top: 6px;
       display: flex;
       justify-content: flex-end;
     }
@@ -167,16 +205,14 @@
 <body>
   <div class="card">
     <h1>报表填写记录</h1>
-    <div id="clock" class="clock">正在获取时间...</div>
-    <div id="list" class="list"></div>
-    <div id="excelRow" class="row status-default excel-row">
-      <span class="time-text">电子表格保存</span>
-      <span class="checkbox-box" aria-label="勾选框">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="20 6 9 17 4 12"></polyline>
-        </svg>
-      </span>
+    <div id="clock" class="clock">
+      <span id="clockDate" class="clock-date">正在获取日期...</span>
+      <span id="clockTime" class="clock-time">--:--:--</span>
     </div>
+
+    <div id="preList" class="pre-list"></div>
+    <div id="list" class="list"></div>
+
     <div class="footer">
       <button id="resetBtn" class="reset-btn" type="button">清空页面</button>
     </div>
@@ -187,9 +223,15 @@
     const END_HOUR = 20; // 最后一个时段为 19:00 ~ 20:00
     const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 
-    const clockEl = document.getElementById("clock");
+    const PRE_ITEMS = [
+      { key: "pre_clear", label: "对班数据清空" },
+      { key: "pre_mes", label: "MES打开" }
+    ];
+
+    const clockDateEl = document.getElementById("clockDate");
+    const clockTimeEl = document.getElementById("clockTime");
+    const preListEl = document.getElementById("preList");
     const listEl = document.getElementById("list");
-    const excelRow = document.getElementById("excelRow");
     const resetBtn = document.getElementById("resetBtn");
 
     function pad(num) {
@@ -220,7 +262,6 @@
     let currentDateKey = getDateKey(new Date());
     let checkedState = loadCheckedState(currentDateKey);
 
-    // 初始化生成 8:00~9:00 到 19:00~20:00
     const slots = [];
     for (let h = START_HOUR; h < END_HOUR; h++) {
       slots.push({
@@ -230,50 +271,103 @@
       });
     }
 
+    function createCheckIcon() {
+      return `
+        <span class="checkbox-box" aria-label="勾选框">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </span>
+      `;
+    }
+
+    function renderPreList() {
+      preListEl.innerHTML = "";
+      PRE_ITEMS.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "row status-default";
+        row.dataset.key = item.key;
+        row.innerHTML = `<span class="item-text">${item.label}</span>${createCheckIcon()}`;
+
+        row.addEventListener("click", () => {
+          checkedState[item.key] = !checkedState[item.key];
+          saveCheckedState(currentDateKey, checkedState);
+          updateUI();
+        });
+
+        preListEl.appendChild(row);
+      });
+    }
+
     function renderList() {
       listEl.innerHTML = "";
       slots.forEach((slot) => {
-        const row = document.createElement("div");
-        row.className = "row status-default";
-        row.dataset.startHour = slot.startHour;
+        const slotRow = document.createElement("div");
+        slotRow.className = "slot-row";
 
-        row.innerHTML = `
-          <span class="time-text">${slot.label}</span>
-          <span class="checkbox-box" aria-label="勾选框">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-          </span>
-        `;
+        const timeBox = document.createElement("div");
+        timeBox.className = "row time-item status-default";
+        timeBox.dataset.startHour = slot.startHour;
+        timeBox.dataset.key = `slot_${slot.startHour}`;
+        timeBox.innerHTML = `<span class="item-text">${slot.label}</span>${createCheckIcon()}`;
 
-        row.addEventListener("click", () => {
-          const key = String(slot.startHour);
+        timeBox.addEventListener("click", () => {
+          const key = timeBox.dataset.key;
           checkedState[key] = !checkedState[key];
           saveCheckedState(currentDateKey, checkedState);
           updateUI();
         });
 
-        listEl.appendChild(row);
+        const saveBox = document.createElement("div");
+        saveBox.className = "row save-item status-default";
+        saveBox.dataset.startHour = slot.startHour;
+        saveBox.dataset.key = `save_${slot.startHour}`;
+        saveBox.innerHTML = `<span class="item-text">保存</span>${createCheckIcon()}`;
+
+        saveBox.addEventListener("click", () => {
+          const key = saveBox.dataset.key;
+          checkedState[key] = !checkedState[key];
+          saveCheckedState(currentDateKey, checkedState);
+          updateUI();
+        });
+
+        slotRow.appendChild(timeBox);
+        slotRow.appendChild(saveBox);
+        listEl.appendChild(slotRow);
       });
     }
 
-    excelRow.addEventListener("click", () => {
-      checkedState.excel_saved = !checkedState.excel_saved;
-      saveCheckedState(currentDateKey, checkedState);
-      updateUI();
-    });
+    function updateTimeItemStatus(el, nowMinutes) {
+      const startHour = Number(el.dataset.startHour);
+      const endHour = startHour + 1;
+      const isChecked = Boolean(checkedState[el.dataset.key]);
+
+      el.classList.remove("status-default", "status-upcoming", "status-due", "status-checked");
+
+      if (isChecked) {
+        el.classList.add("status-checked");
+      } else if (nowMinutes < START_HOUR * 60) {
+        el.classList.add("status-default");
+      } else if (nowMinutes >= endHour * 60 - 5) {
+        el.classList.add("status-due");
+      } else if (nowMinutes < startHour * 60) {
+        el.classList.add("status-upcoming");
+      } else {
+        el.classList.add("status-default");
+      }
+    }
 
     function updateUI() {
       const now = new Date();
       const dateKey = getDateKey(now);
 
-      // 如果跨天了，自动重置当天状态
+      // 跨天自动重置
       if (dateKey !== currentDateKey) {
         currentDateKey = dateKey;
         checkedState = loadCheckedState(currentDateKey);
       }
 
-      // 更新顶部时间
+      // 更新顶部日期与时间
       const year = now.getFullYear();
       const month = pad(now.getMonth() + 1);
       const day = pad(now.getDate());
@@ -281,40 +375,22 @@
       const hours = pad(now.getHours());
       const minutes = pad(now.getMinutes());
       const seconds = pad(now.getSeconds());
-      clockEl.textContent = `${year}年${month}月${day}日 ${weekday} ${hours}:${minutes}:${seconds}`;
 
-      // 计算当前总分钟数
-      const nowMinutes = now.getHours() * 60 + now.getMinutes();
-      const rows = listEl.querySelectorAll(".row");
+      clockDateEl.textContent = `${year}年${month}月${day}日 ${weekday}`;
+      clockTimeEl.textContent = `${hours}:${minutes}:${seconds}`;
 
-      rows.forEach((row) => {
-        const startHour = Number(row.dataset.startHour);
-        const endHour = startHour + 1;
-        const isChecked = Boolean(checkedState[String(startHour)]);
-
-        row.classList.remove("status-default", "status-upcoming", "status-due", "status-checked");
-
-        if (isChecked) {
-          // 点击打勾后显示绿色
-          row.classList.add("status-checked");
-        } else if (nowMinutes < START_HOUR * 60) {
-          // 8:00 前不用显示什么颜色
-          row.classList.add("status-default");
-        } else if (nowMinutes >= endHour * 60 - 5) {
-          // 到每个整点前5分钟（如 8:55 起对应 8:00~9:00）显示红色，直到打勾
-          row.classList.add("status-due");
-        } else if (nowMinutes < startHour * 60) {
-          // 下方还没到的时间显示灰色
-          row.classList.add("status-upcoming");
-        } else {
-          // 当前正在进行中的时段（未到整点前5分钟）
-          row.classList.add("status-default");
-        }
+      // 更新顶部两项状态
+      preListEl.querySelectorAll(".row").forEach((row) => {
+        const isChecked = Boolean(checkedState[row.dataset.key]);
+        row.classList.remove("status-default", "status-checked");
+        row.classList.add(isChecked ? "status-checked" : "status-default");
       });
 
-      // 更新“电子表格保存”状态
-      excelRow.classList.remove("status-default", "status-checked");
-      excelRow.classList.add(checkedState.excel_saved ? "status-checked" : "status-default");
+      // 更新时段与保存状态
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+      listEl.querySelectorAll(".row").forEach((row) => {
+        updateTimeItemStatus(row, nowMinutes);
+      });
     }
 
     resetBtn.addEventListener("click", () => {
@@ -325,6 +401,7 @@
       }
     });
 
+    renderPreList();
     renderList();
     updateUI();
     setInterval(updateUI, 500);
