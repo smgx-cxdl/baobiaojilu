@@ -102,11 +102,27 @@
 
     .time-item {
       flex: 1;
+      min-width: 0;
     }
 
     .save-item {
-      flex: 0 0 100px;
-      padding: 0 10px;
+      flex: 0 0 78px;
+      padding: 0 8px;
+    }
+
+    .ring-item {
+      flex: 0 0 86px;
+      padding: 0 8px;
+    }
+
+    .ring-item .item-text {
+      font-size: 13px;
+    }
+
+    /* 没有静电环的时段：占位，保持对齐 */
+    .ring-placeholder {
+      flex: 0 0 86px;
+      visibility: hidden;
     }
 
     .item-text {
@@ -126,6 +142,11 @@
       justify-content: center;
       flex-shrink: 0;
       transition: background-color 0.2s, border-color 0.2s;
+    }
+
+    /* 静电环：圆形指示灯 */
+    .checkbox-box.round {
+      border-radius: 50%;
     }
 
     .checkbox-box svg {
@@ -227,6 +248,14 @@
       { key: "pre_mes", label: "MES 打开" }
     ];
 
+    // 静电环：所在时段(起始小时) -> 到点时间(从0点起的分钟数)
+    // 8:00、13:15、18:30 起，到点后未打勾一直红
+    const RING_DUE = {
+      8: 8 * 60,
+      13: 13 * 60 + 15,
+      18: 18 * 60 + 30
+    };
+
     const clockDateEl = document.getElementById("clockDate");
     const clockTimeEl = document.getElementById("clockTime");
     const preListEl = document.getElementById("preList");
@@ -270,9 +299,9 @@
       });
     }
 
-    function createCheckIcon() {
+    function createCheckIcon(round) {
       return `
-        <span class="checkbox-box" aria-label="勾选框">
+        <span class="checkbox-box${round ? " round" : ""}" aria-label="勾选框">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
           </svg>
@@ -298,6 +327,15 @@
       });
     }
 
+    function bindToggle(el) {
+      el.addEventListener("click", () => {
+        const key = el.dataset.key;
+        checkedState[key] = !checkedState[key];
+        saveCheckedState(currentDateKey, checkedState);
+        updateUI();
+      });
+    }
+
     function renderList() {
       listEl.innerHTML = "";
       slots.forEach((slot) => {
@@ -309,31 +347,50 @@
         timeBox.dataset.startHour = slot.startHour;
         timeBox.dataset.key = `slot_${slot.startHour}`;
         timeBox.innerHTML = `<span class="item-text">${slot.label}</span>${createCheckIcon()}`;
-
-        timeBox.addEventListener("click", () => {
-          const key = timeBox.dataset.key;
-          checkedState[key] = !checkedState[key];
-          saveCheckedState(currentDateKey, checkedState);
-          updateUI();
-        });
+        bindToggle(timeBox);
 
         const saveBox = document.createElement("div");
         saveBox.className = "row save-item status-default";
         saveBox.dataset.startHour = slot.startHour;
         saveBox.dataset.key = `save_${slot.startHour}`;
         saveBox.innerHTML = `<span class="item-text">保存</span>${createCheckIcon()}`;
-
-        saveBox.addEventListener("click", () => {
-          const key = saveBox.dataset.key;
-          checkedState[key] = !checkedState[key];
-          saveCheckedState(currentDateKey, checkedState);
-          updateUI();
-        });
+        bindToggle(saveBox);
 
         slotRow.appendChild(timeBox);
         slotRow.appendChild(saveBox);
+
+        if (RING_DUE[slot.startHour] !== undefined) {
+          const ringBox = document.createElement("div");
+          ringBox.className = "row ring-item status-upcoming";
+          ringBox.dataset.startHour = slot.startHour;
+          ringBox.dataset.key = `ring_${slot.startHour}`;
+          ringBox.dataset.due = RING_DUE[slot.startHour];
+          ringBox.innerHTML = `<span class="item-text">静电环</span>${createCheckIcon(true)}`;
+          bindToggle(ringBox);
+          slotRow.appendChild(ringBox);
+        } else {
+          const placeholder = document.createElement("div");
+          placeholder.className = "row ring-placeholder";
+          slotRow.appendChild(placeholder);
+        }
+
         listEl.appendChild(slotRow);
       });
+    }
+
+    function updateRingStatus(el, nowMinutes) {
+      const due = Number(el.dataset.due);
+      const isChecked = Boolean(checkedState[el.dataset.key]);
+
+      el.classList.remove("status-default", "status-upcoming", "status-due", "status-checked");
+
+      if (isChecked) {
+        el.classList.add("status-checked");   // 已打勾：绿
+      } else if (nowMinutes >= due) {
+        el.classList.add("status-due");       // 到点后未打勾：红
+      } else {
+        el.classList.add("status-upcoming");  // 还没到点：灰
+      }
     }
 
     function updateTimeItemStatus(el, nowMinutes) {
@@ -385,10 +442,15 @@
         row.classList.add(isChecked ? "status-checked" : "status-due");
       });
 
-      // 更新时段与保存状态
+      // 更新时段、保存、静电环状态
       const nowMinutes = now.getHours() * 60 + now.getMinutes();
       listEl.querySelectorAll(".row").forEach((row) => {
-        updateTimeItemStatus(row, nowMinutes);
+        if (row.classList.contains("ring-placeholder")) return;
+        if (row.classList.contains("ring-item")) {
+          updateRingStatus(row, nowMinutes);
+        } else {
+          updateTimeItemStatus(row, nowMinutes);
+        }
       });
     }
 
