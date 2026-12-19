@@ -184,40 +184,16 @@
     }
 
     /* 到点/已过且未打勾：红字 + 暗红底 + 红边，并轻轻呼吸闪烁 */
+    /* 远距离（约1米）可见：亮黄底黑字常亮，和测试系统的红/绿/黑区分开 */
     .status-due {
-      color: #ffd23f;
+      color: #1a1400;
       border-color: #ffd23f;
-      background-color: #3a2a00;
+      background-color: #ffd23f;
       font-weight: 700;
-      animation: dueFlash 1s steps(1, end) infinite;
     }
 
     .status-due:hover {
-      background-color: #4a3600;
-    }
-
-    /* 远距离（约1米）可见：亮黄色整块反色闪烁，和测试系统的红/绿/黑区分开 */
-    @keyframes dueFlash {
-      0% {
-        color: #1a1400;
-        background-color: #ffd23f;
-        border-color: #ffd23f;
-        box-shadow: 0 0 10px 2px rgba(255, 210, 63, 0.8);
-      }
-      50% {
-        color: #ffd23f;
-        background-color: #3a2a00;
-        border-color: #ffd23f;
-        box-shadow: none;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .status-due {
-        animation: none;
-        color: #1a1400;
-        background-color: #ffd23f;
-      }
+      background-color: #ffe073;
     }
 
     /* 已点击打勾：暗绿 */
