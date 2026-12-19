@@ -185,35 +185,39 @@
 
     /* 到点/已过且未打勾：红字 + 暗红底 + 红边，并轻轻呼吸闪烁 */
     .status-due {
-      color: var(--due);
-      border-color: var(--due-line);
-      background-color: var(--due-bg);
-      font-weight: 600;
-      animation: dueGlow 1.6s ease-in-out infinite;
+      color: #ffd23f;
+      border-color: #ffd23f;
+      background-color: #3a2a00;
+      font-weight: 700;
+      animation: dueFlash 1s steps(1, end) infinite;
     }
 
     .status-due:hover {
-      background-color: #4a282d;
+      background-color: #4a3600;
     }
 
-    /* 顶部三项（点检表等）：未勾时红色常亮，不闪 */
-    .pre-list .status-due {
-      animation: none;
-    }
-
-    @keyframes dueGlow {
-      0%, 100% {
-        box-shadow: 0 0 0 0 rgba(255, 90, 90, 0);
-        border-color: var(--due-line);
+    /* 远距离（约1米）可见：亮黄色整块反色闪烁，和测试系统的红/绿/黑区分开 */
+    @keyframes dueFlash {
+      0% {
+        color: #1a1400;
+        background-color: #ffd23f;
+        border-color: #ffd23f;
+        box-shadow: 0 0 10px 2px rgba(255, 210, 63, 0.8);
       }
       50% {
-        box-shadow: 0 0 7px 1px rgba(255, 90, 90, 0.55);
-        border-color: #ff5a5a;
+        color: #ffd23f;
+        background-color: #3a2a00;
+        border-color: #ffd23f;
+        box-shadow: none;
       }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .status-due { animation: none; }
+      .status-due {
+        animation: none;
+        color: #1a1400;
+        background-color: #ffd23f;
+      }
     }
 
     /* 已点击打勾：暗绿 */
