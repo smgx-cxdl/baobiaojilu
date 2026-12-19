@@ -447,7 +447,7 @@
         el.classList.add("status-checked");
       } else if (nowMinutes < START_HOUR * 60) {
         el.classList.add("status-default");
-      } else if (nowMinutes >= endHour * 60 - 5) {
+      } else if (nowMinutes >= endHour * 60 - 10) {
         el.classList.add("status-due");
       } else if (nowMinutes < startHour * 60) {
         el.classList.add("status-upcoming");
