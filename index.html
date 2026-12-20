@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark" />
-  <title>报表备忘标签</title>
+  <title>報表備忘標籤</title>
   <style>
     * {
       box-sizing: border-box;
@@ -28,7 +28,7 @@
     }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "PingFang SC", "Microsoft JhengHei", "Microsoft YaHei", sans-serif;
       background-color: var(--bg);
       color: var(--text);
       display: flex;
@@ -40,7 +40,7 @@
 
     .card {
       width: 100%;
-      max-width: 360px;
+      max-width: 420px;
       background: var(--card);
       border-radius: 10px;
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
@@ -57,9 +57,9 @@
 
     .clock {
       display: flex;
-      justify-content: center;
-      align-items: baseline;
-      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
       line-height: 19px;
       margin-bottom: 4px;
       padding-bottom: 3px;
@@ -80,13 +80,25 @@
       color: #d4d8dd;
     }
 
+    /* 点检表 / 對班數據清空 / MES 合并成一行 */
     .pre-list {
       display: flex;
-      flex-direction: column;
-      gap: 2px;
+      flex-direction: row;
+      gap: 4px;
       margin-bottom: 3px;
       padding-bottom: 3px;
       border-bottom: 1px dashed var(--line);
+    }
+
+    .pre-list .row {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 0 10px;
+    }
+
+    .pre-list .item-text {
+      font-size: 16px;
+      white-space: nowrap;
     }
 
     .list {
@@ -129,17 +141,17 @@
     }
 
     .ring-item {
-      flex: 0 0 86px;
+      flex: 0 0 90px;
       padding: 0 8px;
     }
 
     .ring-item .item-text {
-      font-size: 13px;
+      font-size: 15px;
     }
 
-    /* 没有静电环的时段：占位，保持对齐 */
+    /* 没有靜電環的时段：占位，保持对齐 */
     .ring-placeholder {
-      flex: 0 0 86px;
+      flex: 0 0 90px;
       visibility: hidden;
     }
 
@@ -162,7 +174,7 @@
       transition: background-color 0.2s, border-color 0.2s;
     }
 
-    /* 静电环：圆形指示灯 */
+    /* 靜電環：圆形指示灯 */
     .checkbox-box.round {
       border-radius: 50%;
     }
@@ -242,18 +254,14 @@
 </head>
 <body>
   <div class="card">
-    <h1>报表备忘标签</h1>
     <div id="clock" class="clock">
-      <span id="clockDate" class="clock-date">正在获取日期...</span>
+      <span id="clockDate" class="clock-date">--</span>
       <span id="clockTime" class="clock-time">--:--:--</span>
+      <button id="resetBtn" class="reset-btn" type="button">清空頁面</button>
     </div>
 
     <div id="preList" class="pre-list"></div>
     <div id="list" class="list"></div>
-
-    <div class="footer">
-      <button id="resetBtn" class="reset-btn" type="button">清空页面</button>
-    </div>
   </div>
 
   <script>
@@ -262,12 +270,12 @@
     const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 
     const PRE_ITEMS = [
-      { key: "pre_checklist", label: "点检表填写" },
-      { key: "pre_clear", label: "对班数据清空" },
-      { key: "pre_mes", label: "MES 打开" }
+      { key: "pre_checklist", label: "點檢表填寫" },
+      { key: "pre_clear", label: "對班數據清空" },
+      { key: "pre_mes", label: "MES 打開" }
     ];
 
-    // 静电环：所在时段(起始小时) -> 到点时间(从0点起的分钟数)
+    // 靜電環：所在时段(起始小时) -> 到点时间(从0点起的分钟数)
     // 8:00、13:15、18:30 起，到点后未打勾一直红
     const RING_DUE = {
       8: 8 * 60,
@@ -320,7 +328,7 @@
 
     function createCheckIcon(round) {
       return `
-        <span class="checkbox-box${round ? " round" : ""}" aria-label="勾选框">
+        <span class="checkbox-box${round ? " round" : ""}" aria-label="勾選框">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
           </svg>
@@ -384,7 +392,7 @@
           ringBox.dataset.startHour = slot.startHour;
           ringBox.dataset.key = `ring_${slot.startHour}`;
           ringBox.dataset.due = RING_DUE[slot.startHour];
-          ringBox.innerHTML = `<span class="item-text">静电环</span>${createCheckIcon(true)}`;
+          ringBox.innerHTML = `<span class="item-text">靜電環</span>${createCheckIcon(true)}`;
           bindToggle(ringBox);
           slotRow.appendChild(ringBox);
         } else {
@@ -461,7 +469,7 @@
         row.classList.add(isChecked ? "status-checked" : "status-due");
       });
 
-      // 更新时段、保存、静电环状态
+      // 更新时段、保存、靜電環状态
       const nowMinutes = now.getHours() * 60 + now.getMinutes();
       listEl.querySelectorAll(".row").forEach((row) => {
         if (row.classList.contains("ring-placeholder")) return;
@@ -474,7 +482,7 @@
     }
 
     resetBtn.addEventListener("click", () => {
-      if (confirm("确定要清空今天的打勾记录吗？")) {
+      if (confirm("確定要清空今天的打勾記錄嗎？")) {
         checkedState = {};
         saveCheckedState(currentDateKey, checkedState);
         updateUI();
