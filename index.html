@@ -40,7 +40,7 @@
 
     .card {
       width: 100%;
-      max-width: 420px;
+      max-width: 480px;
       background: var(--card);
       border-radius: 10px;
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
@@ -99,6 +99,43 @@
     .pre-list .item-text {
       font-size: 16px;
       white-space: nowrap;
+    }
+
+    /* 整個表格左側：12:00 / 13:00 兩個打卡（不用對齊，大致在 11~13 點行旁） */
+    .body-area {
+      display: flex;
+      gap: 4px;
+      align-items: flex-start;
+    }
+
+    .side-col {
+      flex: 0 0 74px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin-top: 78px;
+    }
+
+    .side-title {
+      height: 20px;
+      line-height: 20px;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text-dim);
+    }
+
+    .side-col .row {
+      padding: 0 8px;
+    }
+
+    .side-col .item-text {
+      font-size: 15px;
+    }
+
+    .body-area .list {
+      flex: 1;
+      min-width: 0;
     }
 
     .list {
@@ -160,6 +197,7 @@
       font-weight: 500;
       line-height: 1;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .checkbox-box {
@@ -261,7 +299,10 @@
     </div>
 
     <div id="preList" class="pre-list"></div>
-    <div id="list" class="list"></div>
+    <div class="body-area">
+      <div id="side" class="side-col"></div>
+      <div id="list" class="list"></div>
+    </div>
   </div>
 
   <script>
@@ -287,6 +328,13 @@
     const clockTimeEl = document.getElementById("clockTime");
     const preListEl = document.getElementById("preList");
     const listEl = document.getElementById("list");
+    const sideEl = document.getElementById("side");
+
+    // 打卡：12:00 起亮、13:00 起再亮（各自一個勾）
+    const PUNCHES = [
+      { key: "punch_1", label: "12:00", due: 12 * 60 },
+      { key: "punch_2", label: "13:00", due: 13 * 60 }
+    ];
     const resetBtn = document.getElementById("resetBtn");
 
     function pad(num) {
@@ -405,6 +453,19 @@
       });
     }
 
+    function renderSide() {
+      sideEl.innerHTML = '<div class="side-title">打卡</div>';
+      PUNCHES.forEach((p) => {
+        const row = document.createElement("div");
+        row.className = "row status-upcoming";
+        row.dataset.key = p.key;
+        row.dataset.due = p.due;
+        row.innerHTML = `<span class="item-text">${p.label}</span>${createCheckIcon()}`;
+        bindToggle(row);
+        sideEl.appendChild(row);
+      });
+    }
+
     function updateRingStatus(el, nowMinutes) {
       const due = Number(el.dataset.due);
       const isChecked = Boolean(checkedState[el.dataset.key]);
@@ -413,6 +474,8 @@
 
       if (isChecked) {
         el.classList.add("status-checked");   // 已打勾：绿
+      } else if (nowMinutes >= END_HOUR * 60) {
+        el.classList.add("status-upcoming");
       } else if (nowMinutes >= due) {
         el.classList.add("status-due");       // 到点后未打勾：红
       } else {
@@ -429,9 +492,11 @@
 
       if (isChecked) {
         el.classList.add("status-checked");
+      } else if (nowMinutes >= END_HOUR * 60) {
+        el.classList.add("status-upcoming");  // 下班後：全部暗灰
       } else if (nowMinutes < START_HOUR * 60) {
         el.classList.add("status-default");
-      } else if (nowMinutes >= endHour * 60 - 10) {
+      } else if (nowMinutes >= endHour * 60 - 5) {
         el.classList.add("status-due");
       } else if (nowMinutes < startHour * 60) {
         el.classList.add("status-upcoming");
@@ -450,6 +515,13 @@
         checkedState = loadCheckedState(currentDateKey);
       }
 
+      // 20:00 下班后自动清空一次（当天只清一次），并把全部行调成暗灰
+      const offDuty = now.getHours() >= END_HOUR;
+      if (offDuty && !checkedState._cleared) {
+        checkedState = { _cleared: true };
+        saveCheckedState(currentDateKey, checkedState);
+      }
+
       // 更新顶部日期与时间
       const year = now.getFullYear();
       const month = pad(now.getMonth() + 1);
@@ -465,15 +537,17 @@
       // 更新顶部三项状态（未打勾前红色，打勾后绿色）
       preListEl.querySelectorAll(".row").forEach((row) => {
         const isChecked = Boolean(checkedState[row.dataset.key]);
-        row.classList.remove("status-default", "status-due", "status-checked");
-        row.classList.add(isChecked ? "status-checked" : "status-due");
+        row.classList.remove("status-default", "status-upcoming", "status-due", "status-checked");
+        row.classList.add(isChecked ? "status-checked" : (offDuty ? "status-upcoming" : "status-due"));
       });
 
       // 更新时段、保存、靜電環状态
       const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+      sideEl.querySelectorAll(".row").forEach((row) => updateRingStatus(row, nowMinutes));
       listEl.querySelectorAll(".row").forEach((row) => {
         if (row.classList.contains("ring-placeholder")) return;
-        if (row.classList.contains("ring-item")) {
+        if (row.dataset.due) {
           updateRingStatus(row, nowMinutes);
         } else {
           updateTimeItemStatus(row, nowMinutes);
@@ -491,6 +565,7 @@
 
     renderPreList();
     renderList();
+    renderSide();
     updateUI();
     setInterval(updateUI, 500);
   </script>
